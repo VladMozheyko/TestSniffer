@@ -9,11 +9,10 @@ public class LinuxRawSocket {
     private static final int SOCK_RAW = 3;
     private static final int ETH_P_ALL = 0x0003;
     private static final int BUFFER_SIZE = 65536;
-
     private static final Linker LINKER = Linker.nativeLinker();
     private static final SymbolLookup LIBC = LINKER.defaultLookup();
 
-    private static MethodHandle function(
+    private static MethodHandle function( //MethodHandle=
             String name, FunctionDescriptor descriptor) {
 
         return LINKER.downcallHandle(
@@ -63,7 +62,7 @@ public class LinuxRawSocket {
             throws Throwable {
 
         // Create native memory scope
-        try (Arena arena = Arena.ofConfined()) {
+        try (Arena arena = Arena.ofConfined()) {//выделение области памяти
 
             MemorySegment name = arena.allocateFrom(interfaceName);
 

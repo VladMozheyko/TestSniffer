@@ -6,45 +6,53 @@ public class Main {
     private static final HexFormat HEX = HexFormat.of();
 
     public static void main(String[] args) {
+        testTCP("SYN + ACK",
+                "1F90" +       // Source port = 8080
+                        "C350" +       // Destination port = 50000
+                        "00001388" +   // Sequence Number = 5000
+                        "000003E9" +   // ACK Number = 1001
+                        "5012" +       // Data Offset = 5, SYN + ACK
+                        "4000" +       // Window Size = 16384
+                        "0000" +       // Checksum (placeholder)
+                        "0000");      // Urgent Pointer = 0
 
-        // TEST 1: UDP packet
-        test("IPv4 + UDP",
-                "45 00 00 1C 12 34 00 00 40 11 00 00" +
-                        " C0 A8 38 66 C0 A8 38 65" +
-                        " C3 50 00 35 00 08 00 00");
+        testTCP("PSH + ACK with data",
+                "C350" +       // Source port = 50000
+                        "1F90" +       // Destination port = 8080
+                        "000003E9" +   // Sequence Number = 1001
+                        "00001389" +   // ACK Number = 5001
+                        "5018" +       // Data Offset = 5, PSH + ACK
+                        "2000" +       // Window Size = 8192
+                        "0000" +       // Checksum (placeholder)
+                        "0000" +       // Urgent Pointer = 0
+                        "48454C4C4F"); // Payload = HELLO
 
-        // TEST 2: TTL = 1
-        test("TTL = 1",
-                "45 00 00 14 12 34 00 00 01 06 00 00" +
-                        " C0 A8 38 66 C0 A8 38 65");
+        testTCP("FIN + ACK",
+                "C350" +
+                        "1F90" +
+                        "000003EE" +   // Sequence Number = 1006
+                        "00001389" +   // ACK Number = 5001
+                        "5011" +       // FIN + ACK
+                        "4000" +
+                        "0000" +
+                        "0000");
 
-        // TEST 3: fragmented IPv4 packet
-        test("Fragment Offset = 10",
-                "45 00 00 1C 12 34 20 0A 40 11 00 00" +
-                        " C0 A8 38 66 C0 A8 38 65" +
-                        " 01 02 03 04 05 06 07 08");
-
-        // TEST 4: IPv4 header with options
-        test("IHL = 6, header length = 24",
-                "46 00 00 18 12 34 00 00 40 06 00 00" +
-                        " C0 A8 38 66 C0 A8 38 65" +
-                        " 01 01 01 01");
-
-        // TEST 5: incorrect Total Length
-        test("Invalid Total Length",
-                "45 00 00 64 12 34 00 00 40 06 00 00" +
-                        " C0 A8 38 66 C0 A8 38 65");
+        testTCP("URG + ACK",
+                "C350" +
+                        "1F90" +
+                        "000007D0" +   // Sequence Number = 2000
+                        "00000BB8" +   // ACK Number = 3000
+                        "5020" +       // URG (ACK is NOT set)
+                        "1000" +
+                        "0000" +
+                        "0005" +       // Urgent Pointer = 5
+                        "414243444546"); // Payload = ABCDEF
     }
-
-    private static void test(String name, String hex) {
-
+    private static void testTCP(String name, String hex) {
         System.out.println("\n========== " + name + " ==========");
 
-        byte[] ipPacket = HEX.parseHex(
-                hex.replaceAll("\\s+", "")
-        );
+        byte[] segment = HEX.parseHex(hex);
 
-        // Here the array starts directly with IPv4 header.
-        IPv4Parser.parse(ipPacket, 0);
+        TCPParser.parse(segment, 0, segment.length);
     }
-}
+    }
