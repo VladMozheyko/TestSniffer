@@ -1,58 +1,120 @@
 package org.example;
+
 import java.util.HexFormat;
-//TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or
-// click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
+
 public class Main {
-    private static final HexFormat HEX = HexFormat.of();
 
-    public static void main(String[] args) {
-        testTCP("SYN + ACK",
-                "1F90" +       // Source port = 8080
-                        "C350" +       // Destination port = 50000
-                        "00001388" +   // Sequence Number = 5000
-                        "000003E9" +   // ACK Number = 1001
-                        "5012" +       // Data Offset = 5, SYN + ACK
-                        "4000" +       // Window Size = 16384
-                        "0000" +       // Checksum (placeholder)
-                        "0000");      // Urgent Pointer = 0
+    public static void main(String[] args) throws Throwable {
 
-        testTCP("PSH + ACK with data",
-                "C350" +       // Source port = 50000
-                        "1F90" +       // Destination port = 8080
-                        "000003E9" +   // Sequence Number = 1001
-                        "00001389" +   // ACK Number = 5001
-                        "5018" +       // Data Offset = 5, PSH + ACK
-                        "2000" +       // Window Size = 8192
-                        "0000" +       // Checksum (placeholder)
-                        "0000" +       // Urgent Pointer = 0
-                        "48454C4C4F"); // Payload = HELLO
+        if (args.length == 0 || hasArg(args, "--help")) {
+            printHelp();
+            return;
+        }
 
-        testTCP("FIN + ACK",
-                "C350" +
-                        "1F90" +
-                        "000003EE" +   // Sequence Number = 1006
-                        "00001389" +   // ACK Number = 5001
-                        "5011" +       // FIN + ACK
-                        "4000" +
-                        "0000" +
-                        "0000");
+        if (hasArg(args, "--demo")) {
+            runDemo();
+            return;
+        }
 
-        testTCP("URG + ACK",
-                "C350" +
-                        "1F90" +
-                        "000007D0" +   // Sequence Number = 2000
-                        "00000BB8" +   // ACK Number = 3000
-                        "5020" +       // URG (ACK is NOT set)
-                        "1000" +
-                        "0000" +
-                        "0005" +       // Urgent Pointer = 5
-                        "414243444546"); // Payload = ABCDEF
+        String interfaceName = null;
+        int count = 10;
+
+        for (int i = 0; i < args.length; i++) {
+
+            switch (args[i]) {
+                case "--interface", "-i" -> {
+                    if (i >= args.length) {
+                        throw new IllegalArgumentException(
+                                "Missing interface name");
+                    }
+                    interfaceName = args[i];
+                }
+
+                case "--count", "-c" -> {
+                    if (++i >= args.length) {
+                        throw new IllegalArgumentException(
+                                "Missing packet count");
+                    }
+                    count = Integer.parseInt(args[i]);
+                }
+
+                default -> throw new IllegalArgumentException(
+                        "Unknown argument: " + args[i]);
+            }
+        }
+
+        if (interfaceName == null || interfaceName.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Specify --interface");
+        }
+
+        if (count < 0) {
+            throw new IllegalArgumentException(
+                    "Packet count must be >= 0");
+        }
+
+        LinuxRawSocket.capture(interfaceName, count);
     }
-    private static void testTCP(String name, String hex) {
-        System.out.println("\n========== " + name + " ==========");
 
-        byte[] segment = HEX.parseHex(hex);
+    private static boolean hasArg(String[] args, String arg) {
+        for (String value : args) {
+            if (value.equals(arg)) return true;
+        }
+        return false;
+    }
 
-        TCPParser.parse(segment, 0, segment.length);
+    private static void runDemo() {
+
+        String hex =
+                // Ethernet
+                "001122334455"
+                        + "66778899AABB"
+                        + "0800"
+
+                        // IPv4
+                        + "4500"
+                        + "002D"
+                        + "1234"
+                        + "4000"
+                        + "4006"
+                        + "0000"
+                        + "C0A83866"
+                        + "C0A83865"
+
+                        // TCP
+                        + "C350"
+                        + "1F90"
+                        + "000003E9"
+                        + "00001389"
+                        + "5018"
+                        + "2000"
+                        + "0000"
+                        + "0000"
+
+                        // HELLO
+                        + "48454C4C4F";
+
+        byte[] frame = HexFormat.of().parseHex(hex);
+
+        System.out.println("testSniffer demo");
+        System.out.println("Synthetic frame: " + frame.length + " bytes");
+
+        EthernetParser.parse(frame);
     }
+
+    private static void printHelp() {
+        System.out.println("""
+                testSniffer 1.0
+
+                Usage:
+                  java -jar test-sniffer-1.0.0.jar --demo
+                  java -jar test-sniffer-1.0.0.jar -i enp0s8 -c 10
+
+                Options:
+                  --demo              Run synthetic packet test
+                  -i, --interface     Network interface
+                  -c, --count         Packet count (0 = unlimited)
+                  --help              Show this help
+                """);
     }
+}
